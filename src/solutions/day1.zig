@@ -4,9 +4,7 @@ const print = std.debug.print;
 pub fn main(init: std.process.Init) !void {
     const io = init.io;
 
-    var dial: Dial = .{};
-    var password: u32 = 0;
-    var clicks: u32 = 0;
+    var dialer: Dialer = .{};
 
     var stdin = std.Io.File.stdin();
     var stdout = std.Io.File.stdout();
@@ -15,23 +13,23 @@ pub fn main(init: std.process.Init) !void {
     var reader = stdin.reader(io, &readBuf);
     while (try reader.interface.takeDelimiter('\n')) |line| {
         const amount = try std.fmt.parseInt(u32, line[1..], 10);
-        const left: Dial.Rotation = switch (line[0]) {
+        const left: Rotation = switch (line[0]) {
             'L' => .L,
             'R' => .R,
             else => return error.InvalidDirection,
         };
-        clicks += dial.rotate(amount, left);
-        if (dial.pointsAtZero()) password += 1;
+        dialer.rotate(amount, left);
     }
 
     var writer = stdout.writer(io, &.{});
-    try writer.interface.print("Part1: {d}\n", .{password});
-    try writer.interface.print("Part2: {d}\n", .{clicks});
+    try writer.interface.print("Part1: {d}\n", .{dialer.password});
+    try writer.interface.print("Part2: {d}\n", .{dialer.clicks});
 }
+
+pub const Rotation = enum { L, R };
 
 const Dial = struct {
     pointer: u32 = 50,
-    pub const Rotation = enum { L, R };
 
     pub fn rotate(this: *@This(), amount: u32, rot: Rotation) u32 {
         if (amount == 0) return 0;
@@ -69,6 +67,17 @@ const Dial = struct {
 
     pub fn pointsAtZero(this: @This()) bool {
         return this.pointer == 0;
+    }
+};
+
+const Dialer = struct {
+    dial: Dial = .{},
+    password: u32 = 0,
+    clicks: u32 = 0,
+
+    pub fn rotate(this: *@This(), amount: u32, rot: Rotation) void {
+        this.clicks += this.dial.rotate(amount, rot);
+        if (this.dial.pointsAtZero()) this.password += 1;
     }
 };
 
