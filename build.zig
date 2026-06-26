@@ -35,7 +35,7 @@ pub fn build(b: *std.Build) !void {
             const solutionExe = b.addExecutable(.{
                 .name = name,
                 .root_module = b.createModule(.{
-                    .root_source_file = b.path(try arena.dupe(u8, entry.name)),
+                    .root_source_file = b.path(try std.fmt.allocPrint(arena, "src/solutions/{s}", .{entry.name})),
 
                     .target = target,
                     .optimize = optimize,
