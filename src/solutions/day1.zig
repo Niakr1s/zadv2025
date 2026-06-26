@@ -4,22 +4,28 @@ const print = std.debug.print;
 pub fn main(init: std.process.Init) !void {
     const io = init.io;
 
-    var dialer: Dialer = .{};
-
     var stdin = std.Io.File.stdin();
     var readBuf: [8]u8 = undefined;
     var reader = stdin.reader(io, &readBuf);
 
-    while (try reader.interface.takeDelimiter('\n')) |line| {
-        const amount = try std.fmt.parseInt(u32, line[1..], 10);
-        const rot = try Rotation.fromChar(line[0]);
-        dialer.rotate(amount, rot);
-    }
+    const dialer = try dialCommands(&reader.interface);
 
     var stdout = std.Io.File.stdout();
     var writer = stdout.writer(io, &.{});
     try writer.interface.print("Part1: {d}\n", .{dialer.password});
     try writer.interface.print("Part2: {d}\n", .{dialer.clicks});
+}
+
+fn dialCommands(reader: *std.Io.Reader) !Dialer {
+    var dialer: Dialer = .{};
+
+    while (try reader.takeDelimiter('\n')) |line| {
+        const amount = try std.fmt.parseInt(u32, line[1..], 10);
+        const rot = try Rotation.fromChar(line[0]);
+        dialer.rotate(amount, rot);
+    }
+
+    return dialer;
 }
 
 pub const Rotation = enum {
@@ -123,4 +129,14 @@ test "Dial.rotate" {
 
     try testing.expectEqual(1, dial.rotate(82, .L));
     try testing.expectEqual(32, dial.pointer);
+}
+
+test "real example" {
+    const input = @embedFile("inputs/day1.txt");
+
+    var reader = std.Io.Reader.fixed(input);
+    const dialer = try dialCommands(&reader);
+
+    try testing.expectEqual(1043, dialer.password);
+    try testing.expectEqual(5963, dialer.clicks);
 }
