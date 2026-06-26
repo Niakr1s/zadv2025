@@ -7,26 +7,33 @@ pub fn main(init: std.process.Init) !void {
     var dialer: Dialer = .{};
 
     var stdin = std.Io.File.stdin();
-    var stdout = std.Io.File.stdout();
-
     var readBuf: [8]u8 = undefined;
     var reader = stdin.reader(io, &readBuf);
+
     while (try reader.interface.takeDelimiter('\n')) |line| {
         const amount = try std.fmt.parseInt(u32, line[1..], 10);
-        const left: Rotation = switch (line[0]) {
-            'L' => .L,
-            'R' => .R,
-            else => return error.InvalidDirection,
-        };
-        dialer.rotate(amount, left);
+        const rot = try Rotation.fromChar(line[0]);
+        dialer.rotate(amount, rot);
     }
 
+    var stdout = std.Io.File.stdout();
     var writer = stdout.writer(io, &.{});
     try writer.interface.print("Part1: {d}\n", .{dialer.password});
     try writer.interface.print("Part2: {d}\n", .{dialer.clicks});
 }
 
-pub const Rotation = enum { L, R };
+pub const Rotation = enum {
+    L,
+    R,
+
+    fn fromChar(char: u8) !Rotation {
+        return switch (char) {
+            'L', 'l' => .L,
+            'R', 'r' => .R,
+            else => error.InvalidRotation,
+        };
+    }
+};
 
 const Dial = struct {
     pointer: u32 = 50,
