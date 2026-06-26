@@ -6,6 +6,7 @@ pub fn main(init: std.process.Init) !void {
 
     var dial: Dial = .{};
     var password: u32 = 0;
+    var clicks: u32 = 0;
 
     var stdin = std.Io.File.stdin();
     var stdout = std.Io.File.stdout();
@@ -13,31 +14,57 @@ pub fn main(init: std.process.Init) !void {
     var readBuf: [8]u8 = undefined;
     var reader = stdin.reader(io, &readBuf);
     while (try reader.interface.takeDelimiter('\n')) |line| {
-        var amount: i32 = try std.fmt.parseInt(i32, line[1..], 10);
-        switch (line[0]) {
-            'R' => {},
-            'L' => amount *= -1,
+        const amount = try std.fmt.parseInt(u32, line[1..], 10);
+        const left: Dial.Rotation = switch (line[0]) {
+            'L' => .L,
+            'R' => .R,
             else => return error.InvalidDirection,
-        }
-        dial.rotate(amount);
+        };
+        clicks += dial.rotate(amount, left);
         if (dial.pointsAtZero()) password += 1;
     }
 
     var writer = stdout.writer(io, &.{});
-    try writer.interface.print("Password: {d}\n", .{password});
+    try writer.interface.print("Part1: {d}\n", .{password});
+    try writer.interface.print("Part2: {d}\n", .{clicks});
 }
 
 const Dial = struct {
-    pointer: i32 = 50, // 256 should be enough
+    pointer: u32 = 50,
+    pub const Rotation = enum { L, R };
 
-    fn sanitize(this: *@This()) void {
-        this.pointer = @rem(this.pointer, 100);
-        if (this.pointer < 0) this.pointer += 100;
-    }
+    pub fn rotate(this: *@This(), amount: u32, rot: Rotation) u32 {
+        if (amount == 0) return 0;
 
-    pub fn rotate(this: *@This(), amount: i32) void {
-        this.pointer += amount;
-        this.sanitize();
+        var clicks = amount / 100;
+        const remAmount = amount % 100;
+
+        var pointer = this.pointer;
+
+        switch (rot) {
+            .L => {
+                if (pointer >= remAmount) {
+                    pointer = pointer - remAmount;
+
+                    // if we ended up at 0 - increase clicks
+                    if (pointer == 0) clicks += 1;
+                } else {
+                    pointer = 100 - (remAmount - pointer);
+
+                    // if old pointer wasn't at zero - increase clicks
+                    // so if old pointer was at zero, that click was already counted for
+                    if (this.pointer != 0) clicks += 1;
+                }
+            },
+            .R => {
+                pointer += remAmount;
+                clicks += pointer / 100;
+                pointer %= 100;
+            },
+        }
+        this.pointer = pointer;
+
+        return clicks;
     }
 
     pub fn pointsAtZero(this: @This()) bool {
@@ -47,23 +74,37 @@ const Dial = struct {
 
 const testing = std.testing;
 
-test "Dial.rotate: don't change pointer if it in allowed range" {
-    var dial: Dial = .{ .pointer = 55 };
-    dial.rotate(33);
+test "Dial.rotate" {
+    var dial: Dial = .{ .pointer = 50 };
+    try testing.expectEqual(50, dial.pointer);
 
-    try testing.expectEqual(88, dial.pointer);
-}
+    try testing.expectEqual(1, dial.rotate(68, .L));
+    try testing.expectEqual(82, dial.pointer);
 
-test "Dial.rotate: sanitizes pointer if it positive overflows" {
-    var dial: Dial = .{ .pointer = 55 };
-    dial.rotate(133);
+    try testing.expectEqual(0, dial.rotate(30, .L));
+    try testing.expectEqual(52, dial.pointer);
 
-    try testing.expectEqual(88, dial.pointer);
-}
+    try testing.expectEqual(1, dial.rotate(48, .R));
+    try testing.expectEqual(0, dial.pointer);
 
-test "Dial.rotate: sanitizes pointer if it negative overflows" {
-    var dial: Dial = .{ .pointer = 55 };
-    dial.rotate(-133);
+    try testing.expectEqual(0, dial.rotate(5, .L));
+    try testing.expectEqual(95, dial.pointer);
 
-    try testing.expectEqual(22, dial.pointer);
+    try testing.expectEqual(1, dial.rotate(60, .R));
+    try testing.expectEqual(55, dial.pointer);
+
+    try testing.expectEqual(1, dial.rotate(55, .L));
+    try testing.expectEqual(0, dial.pointer);
+
+    try testing.expectEqual(0, dial.rotate(1, .L));
+    try testing.expectEqual(99, dial.pointer);
+
+    try testing.expectEqual(1, dial.rotate(99, .L));
+    try testing.expectEqual(0, dial.pointer);
+
+    try testing.expectEqual(0, dial.rotate(14, .R));
+    try testing.expectEqual(14, dial.pointer);
+
+    try testing.expectEqual(1, dial.rotate(82, .L));
+    try testing.expectEqual(32, dial.pointer);
 }
