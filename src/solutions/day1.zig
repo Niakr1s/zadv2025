@@ -19,7 +19,7 @@ pub fn main(init: std.process.Init) !void {
             'L' => amount *= -1,
             else => return error.InvalidDirection,
         }
-        dial = dial.rotated(amount);
+        dial.rotate(amount);
         if (dial.pointsAtZero()) password += 1;
     }
 
@@ -35,12 +35,9 @@ const Dial = struct {
         if (this.pointer < 0) this.pointer += 100;
     }
 
-    pub fn rotated(this: @This(), amount: i32) @This() {
-        var dial: Dial = .{
-            .pointer = this.pointer + amount,
-        };
-        dial.sanitize();
-        return dial;
+    pub fn rotate(this: *@This(), amount: i32) void {
+        this.pointer += amount;
+        this.sanitize();
     }
 
     pub fn pointsAtZero(this: @This()) bool {
@@ -52,21 +49,21 @@ const testing = std.testing;
 
 test "Dial.rotate: don't change pointer if it in allowed range" {
     var dial: Dial = .{ .pointer = 55 };
-    dial = dial.rotated(33);
+    dial.rotate(33);
 
     try testing.expectEqual(88, dial.pointer);
 }
 
 test "Dial.rotate: sanitizes pointer if it positive overflows" {
     var dial: Dial = .{ .pointer = 55 };
-    dial = dial.rotated(133);
+    dial.rotate(133);
 
     try testing.expectEqual(88, dial.pointer);
 }
 
 test "Dial.rotate: sanitizes pointer if it negative overflows" {
     var dial: Dial = .{ .pointer = 55 };
-    dial = dial.rotated(-133);
+    dial.rotate(-133);
 
     try testing.expectEqual(22, dial.pointer);
 }
